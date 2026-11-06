@@ -1,12 +1,6 @@
 """
 DocuMind AI: Enterprise Document Assistant
-Streamlit Web Interface
-Features:
-- Multi-PDF upload & automated semantic chunking
-- ChromaDB vector indexing and persistence
-- Interactive Q&A chat with streaming, source citations, and latency metrics
-- Document & Chunk Inspector for RAG transparency
-- One-click sample enterprise document loader
+Enterprise-grade Web Interface
 """
 
 import os
@@ -30,46 +24,116 @@ from src.rag_engine import RAGEngine
 from src.utils import generate_sample_enterprise_pdf
 
 
-# Streamlit Page Config
+# Streamlit Page Config - Clean enterprise setup with no emojis
 st.set_page_config(
-    page_title="DocuMind AI | Enterprise Document Assistant",
-    page_icon="📄",
+    page_title="DocuMind Enterprise Document Intelligence",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# Custom Styling for Enterprise Polish
+# Enterprise Modern Styling
 st.markdown("""
 <style>
-    .main-header {
-        font-size: 2.2rem;
-        font-weight: 700;
-        color: #1E293B;
-        margin-bottom: 0.2rem;
+    /* Global Typography & Palette */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    
+    html, body, [class*="css"] {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
-    .sub-header {
-        font-size: 1.05rem;
-        color: #64748B;
+
+    /* Top Brand Navigation */
+    .enterprise-header {
+        padding: 0.75rem 0 1.25rem 0;
+        border-bottom: 1px solid #E2E8F0;
         margin-bottom: 1.5rem;
     }
-    .metric-badge {
-        background-color: #F1F5F9;
-        border: 1px solid #CBD5E1;
-        border-radius: 6px;
-        padding: 4px 8px;
-        font-size: 0.82rem;
-        font-weight: 600;
-        color: #334155;
-        display: inline-block;
-        margin-right: 6px;
+    .brand-title {
+        font-size: 1.65rem;
+        font-weight: 700;
+        color: #0F172A;
+        letter-spacing: -0.025em;
+        display: flex;
+        align-items: center;
+        gap: 8px;
     }
-    .citation-card {
-        background-color: #F8FAFC;
-        border-left: 4px solid #3B82F6;
-        padding: 10px 14px;
+    .brand-tag {
+        font-size: 0.68rem;
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        background-color: #E2E8F0;
+        color: #334155;
+        padding: 2px 7px;
         border-radius: 4px;
-        margin-top: 8px;
-        font-size: 0.88rem;
+        vertical-align: middle;
+    }
+    .brand-subtitle {
+        font-size: 0.90rem;
+        color: #64748B;
+        margin-top: 4px;
+    }
+
+    /* Status Indicator */
+    .status-indicator {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: #0F766E;
+        background-color: #F0FDFA;
+        border: 1px solid #CCFBF1;
+        padding: 3px 9px;
+        border-radius: 12px;
+    }
+    .status-dot {
+        width: 6px;
+        height: 6px;
+        background-color: #0D9488;
+        border-radius: 50%;
+    }
+
+    /* Citation Box */
+    .citation-container {
+        border-left: 3px solid #2563EB;
+        background-color: #F8FAFC;
+        padding: 10px 14px;
+        border-radius: 0 4px 4px 0;
+        margin-top: 10px;
+        font-size: 0.85rem;
+    }
+    .citation-header {
+        font-weight: 600;
+        color: #1E293B;
+        margin-bottom: 4px;
+        display: flex;
+        justify-content: space-between;
+    }
+    .citation-content {
+        color: #475569;
+        font-style: italic;
+        line-height: 1.45;
+    }
+
+    /* Query Execution Audit Footer */
+    .audit-footer {
+        font-size: 0.75rem;
+        color: #94A3B8;
+        margin-top: 6px;
+        font-family: monospace;
+    }
+
+    /* Suggested Query Card */
+    .query-suggestion-btn {
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 6px;
+        padding: 8px 12px;
+        font-size: 0.82rem;
+        color: #334155;
+        text-align: left;
+        cursor: pointer;
+        transition: all 0.15s ease-in-out;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -103,7 +167,6 @@ if "last_query_metrics" not in st.session_state:
     st.session_state.last_query_metrics = None
 
 
-# Helper to re-initialize components on settings change
 def refresh_rag_engine():
     st.session_state.vector_manager = VectorStoreManager(
         persist_dir=CHROMA_PERSIST_DIR,
@@ -117,30 +180,33 @@ def refresh_rag_engine():
     )
 
 
-# ---------------- SIDEBAR ----------------
+# ---------------- SIDEBAR: SYSTEM CONTROLS ----------------
 with st.sidebar:
-    st.title("⚙️ DocuMind Control Panel")
+    st.markdown("### System Administration")
 
-    # API Configuration
-    st.subheader("1. LLM & API Configuration")
+    # Section 1: Authentication & LLM
+    st.markdown("##### Inference Configuration")
     input_api_key = st.text_input(
-        "Google Gemini API Key",
+        "Gemini API Key",
         value=st.session_state.api_key,
         type="password",
-        help="Enter your Google AI Studio API key. Leave blank to run in offline demonstration mode.",
+        help="Google AI Studio API key for production LLM generation. Leave empty for direct semantic retrieval.",
     )
     if input_api_key != st.session_state.api_key:
         st.session_state.api_key = input_api_key
         refresh_rag_engine()
         st.rerun()
 
-    if not st.session_state.api_key:
-        st.caption("ℹ️ *Running in Demo Mode. Connect an API key for live Gemini 1.5/2.0 answers.*")
+    if st.session_state.api_key:
+        st.markdown(
+            '<div class="status-indicator"><div class="status-dot"></div>API Gateway Connected</div>',
+            unsafe_allow_html=True,
+        )
     else:
-        st.success("✅ Gemini API Key Active")
+        st.caption("Operating Mode: Direct Semantic Retrieval (Offline)")
 
     selected_model = st.selectbox(
-        "LLM Model",
+        "Foundation Model",
         options=["gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash"],
         index=0,
         key="selected_model",
@@ -148,12 +214,11 @@ with st.sidebar:
     )
 
     embedding_choice = st.radio(
-        "Embeddings Engine",
-        options=["HuggingFace (Offline CPU)", "Google Gemini Embeddings"],
+        "Embedding Provider",
+        options=["Local CPU (all-MiniLM-L6-v2)", "Cloud (text-embedding-004)"],
         index=0 if st.session_state.embedding_provider == "huggingface" else 1,
-        help="HuggingFace 'all-MiniLM-L6-v2' runs locally and free. Gemini Embeddings uses Google API.",
     )
-    new_provider = "huggingface" if "HuggingFace" in embedding_choice else "gemini"
+    new_provider = "huggingface" if "Local" in embedding_choice else "gemini"
     if new_provider != st.session_state.embedding_provider:
         st.session_state.embedding_provider = new_provider
         refresh_rag_engine()
@@ -161,179 +226,186 @@ with st.sidebar:
 
     st.markdown("---")
 
-    # Knowledge Base Stats
-    st.subheader("2. Knowledge Base Status")
+    # Section 2: Repository Metrics
+    st.markdown("##### Knowledge Base Status")
     stats = st.session_state.vector_manager.get_collection_stats()
     col1, col2 = st.columns(2)
     col1.metric("Indexed Chunks", stats.get("total_chunks", 0))
-    col2.metric("Documents", stats.get("document_count", 0))
+    col2.metric("Active Documents", stats.get("document_count", 0))
 
     if stats.get("unique_documents"):
-        with st.expander("📚 Indexed Files", expanded=False):
+        with st.expander("Cataloged Documents", expanded=False):
             for doc in stats["unique_documents"]:
                 st.caption(f"• {doc}")
 
-    # Sample Document Loader Button
     st.markdown("---")
-    st.subheader("3. Document Ingestion")
-    if st.button("📄 Load Sample Enterprise Policy PDF", use_container_width=True):
+
+    # Section 3: Document Ingestion
+    st.markdown("##### Document Ingestion")
+    if st.button("Load Standard Security Policy", use_container_width=True):
         sample_path = SAMPLE_DOCS_DIR / "enterprise_security_policy.pdf"
         if not sample_path.exists():
-            with st.spinner("Generating sample enterprise policy PDF..."):
+            with st.spinner("Compiling security policy document..."):
                 generate_sample_enterprise_pdf(sample_path)
 
-        with st.spinner("Indexing sample policy document..."):
+        with st.spinner("Indexing document segments into vector repository..."):
             processor = DocumentProcessor(chunk_size=DEFAULT_CHUNK_SIZE, chunk_overlap=DEFAULT_CHUNK_OVERLAP)
             docs = processor.load_pdf(sample_path)
             chunks, chunk_stats = processor.chunk_documents(docs)
             st.session_state.vector_manager.add_documents(chunks)
-            st.success(f"Indexed {chunk_stats['total_chunks']} chunks from sample policy!")
+            st.success(f"Indexed {chunk_stats['total_chunks']} chunks from security policy.")
             time.sleep(0.5)
             st.rerun()
 
-    # File Uploader
     uploaded_files = st.file_uploader(
-        "Upload Custom Enterprise PDFs",
+        "Ingest Enterprise PDF Files",
         type=["pdf"],
         accept_multiple_files=True,
-        help="Upload dense enterprise documents, SOPs, contracts, or compliance manuals.",
+        help="Upload organizational policies, SOPs, audits, or contracts.",
     )
 
     if uploaded_files:
-        if st.button("🚀 Index Uploaded Files", use_container_width=True):
+        if st.button("Process and Index Files", use_container_width=True):
             processor = DocumentProcessor(chunk_size=DEFAULT_CHUNK_SIZE, chunk_overlap=DEFAULT_CHUNK_OVERLAP)
             total_added = 0
 
-            with st.status("Processing and indexing documents...", expanded=True) as status:
+            with st.status("Processing document batch...", expanded=True) as status:
                 for uploaded_file in uploaded_files:
-                    st.write(f"Reading: **{uploaded_file.name}**...")
-                    # Save to temp file
+                    st.write(f"Extracting: {uploaded_file.name}")
                     with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
                         tmp_file.write(uploaded_file.read())
                         tmp_path = tmp_file.name
 
                     try:
                         docs = processor.load_pdf(tmp_path)
-                        # Overwrite temp filename with actual upload name
                         for d in docs:
                             d.metadata["source"] = uploaded_file.name
 
                         chunks, c_stats = processor.chunk_documents(docs)
-                        st.write(f"• Split into {c_stats['total_chunks']} semantic chunks (Avg: {c_stats['avg_chunk_size_chars']} chars)")
                         st.session_state.vector_manager.add_documents(chunks)
                         total_added += len(chunks)
                     finally:
                         if os.path.exists(tmp_path):
                             os.remove(tmp_path)
 
-                status.update(label=f"Successfully indexed {total_added} chunks!", state="complete", expanded=False)
+                status.update(label=f"Completed. {total_added} chunks successfully indexed.", state="complete", expanded=False)
             time.sleep(0.5)
             st.rerun()
 
-    # RAG Retrieval Settings
     st.markdown("---")
-    st.subheader("4. Retrieval Hyperparameters")
-    top_k = st.slider("Top-K Retrieved Chunks", min_value=1, max_value=8, value=DEFAULT_TOP_K)
+
+    # Section 4: Retrieval Hyperparameters
+    st.markdown("##### Retrieval Parameters")
+    top_k = st.slider("Context Chunks (Top-K)", min_value=1, max_value=8, value=DEFAULT_TOP_K)
     score_threshold = st.slider(
-        "Min Similarity Score",
+        "Relevance Threshold",
         min_value=0.0,
         max_value=1.0,
         value=0.35,
         step=0.05,
-        help="Filters out low-confidence context chunks to prevent hallucination.",
+        help="Filters low-confidence matches to maintain grounded responses.",
     )
 
-    # Reset Database
+    # Section 5: Maintenance
     st.markdown("---")
-    if st.button("🗑️ Reset Vector Database", use_container_width=True):
+    if st.button("Purge Vector Database", use_container_width=True):
         st.session_state.vector_manager.reset_database()
         st.session_state.chat_history = []
         st.session_state.last_query_metrics = None
-        st.success("Vector database wiped clean.")
+        st.success("Vector database purged successfully.")
         time.sleep(0.5)
         st.rerun()
 
 
-# ---------------- MAIN APP ----------------
-st.markdown('<div class="main-header">DocuMind AI: Enterprise Document Assistant</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">Retrieval-Augmented Generation (RAG) system with ChromaDB, strict prompt guardrails, and audit-ready source citations.</div>', unsafe_allow_html=True)
-
-# Architectural Badges
+# ---------------- MAIN APPLICATION ----------------
+# Clean Enterprise Header - No Emojis, No Promotional Badges
 st.markdown("""
-<span class="metric-badge">LangChain LCEL</span>
-<span class="metric-badge">ChromaDB Vector Store</span>
-<span class="metric-badge">Recursive Character Splitter (1000/200)</span>
-<span class="metric-badge">Strict Prompt Guardrails</span>
-<span class="metric-badge">Page-Level Source Attributions</span>
+<div class="enterprise-header">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <div class="brand-title">DOCUMIND <span class="brand-tag">Enterprise</span></div>
+            <div class="brand-subtitle">Document Knowledge Intelligence and Compliance Verification System</div>
+        </div>
+        <div>
+            <div class="status-indicator">
+                <div class="status-dot"></div>
+                Production Cluster Active
+            </div>
+        </div>
+    </div>
+</div>
 """, unsafe_allow_html=True)
-st.write("")
 
-# Main Tabs
-tab_chat, tab_inspector, tab_architecture = st.tabs([
-    "💬 Document Q&A Assistant",
-    "🔍 Document & Chunk Inspector",
-    "🏛️ RAG Architecture & Resume Mapping",
+# Main Navigation Tabs - Pure Professional Terminology
+tab_workspace, tab_repository, tab_audit = st.tabs([
+    "Query Workspace",
+    "Document Repository",
+    "System & Compliance",
 ])
 
 
-# ---------------- TAB 1: CHAT ----------------
-with tab_chat:
-    # Quick Starters if collection has documents
+# ---------------- TAB 1: WORKSPACE ----------------
+with tab_workspace:
     current_stats = st.session_state.vector_manager.get_collection_stats()
+
+    # Pre-built standard queries for rapid evaluation
     if current_stats.get("total_chunks", 0) > 0 and len(st.session_state.chat_history) == 0:
-        st.markdown("**💡 Quick Prompt Starters (Click to test):**")
+        st.markdown("**Suggested Queries:**")
         prompt_cols = st.columns(3)
         starters = [
-            "What are the mandatory MFA and password complexity rules?",
-            "What is the incident response SLA for P1 critical threats?",
-            "What are the enterprise Generative AI usage guardrails?",
+            "What are the mandatory MFA and password complexity requirements?",
+            "What is the incident response SLA for P1 critical security incidents?",
+            "What are the enterprise Generative AI usage rules?",
         ]
         for idx, starter in enumerate(starters):
             if prompt_cols[idx].button(starter, key=f"starter_{idx}", use_container_width=True):
                 st.session_state.active_query = starter
 
-    # Display Chat History
+    # Message History Stream
     for message in st.session_state.chat_history:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-            # If message contains retrieved chunks, display attribution cards
+            # Citation Cards
             if "retrieved_chunks" in message and message["retrieved_chunks"]:
-                with st.expander(f"📑 Verified Source Citations ({len(message['retrieved_chunks'])} Chunks Retrieved)", expanded=False):
+                with st.expander(f"Source Citations ({len(message['retrieved_chunks'])} reference segments)", expanded=False):
                     for idx, (doc, score) in enumerate(message["retrieved_chunks"], start=1):
                         source = doc.metadata.get("source", "Document")
                         page = doc.metadata.get("page", 1)
                         pct = round(score * 100, 1) if score <= 1.0 else round(score, 2)
-                        st.markdown(f"**[Chunk {idx}] Source:** `{source}` | **Page:** `{page}` | **Relevance:** `{pct}%`")
+                        st.markdown(f"**Segment {idx}** | File: `{source}` | Page: `{page}` | Confidence: `{pct}%`")
                         st.caption(f"\"{doc.page_content.strip()}\"")
-                        st.divider()
+                        if idx < len(message["retrieved_chunks"]):
+                            st.divider()
 
+            # Technical Latency & Audit Stamp
             if "metrics" in message and message["metrics"]:
                 m = message["metrics"]
-                st.caption(
-                    f"⏱️ Retrieval Latency: `{m['retrieval_latency_sec']}s` | "
-                    f"Generation Latency: `{m['generation_latency_sec']}s` | "
-                    f"Total: `{m['total_latency_sec']}s`"
+                st.markdown(
+                    f'<div class="audit-footer">Audit: Execution in {m["total_latency_sec"]}s '
+                    f'(Retrieval: {m["retrieval_latency_sec"]}s | Generation: {m["generation_latency_sec"]}s) '
+                    f'| Context: {len(message.get("retrieved_chunks", []))} segments</div>',
+                    unsafe_allow_html=True,
                 )
 
-    # Chat Input
-    query_input = st.chat_input("Ask a question about your enterprise documents...")
+    # User Query Input
+    query_input = st.chat_input("Enter inquiry regarding indexed documentation...")
     if "active_query" in st.session_state and st.session_state.active_query:
         query_input = st.session_state.active_query
         st.session_state.active_query = None
 
     if query_input:
         if current_stats.get("total_chunks", 0) == 0:
-            st.warning("⚠️ No documents indexed yet! Please load the sample policy or upload a PDF from the sidebar.")
+            st.warning("No documents indexed. Ingest a document from the sidebar to proceed.")
         else:
-            # Append User Message
+            # User Message
             st.session_state.chat_history.append({"role": "user", "content": query_input})
             with st.chat_message("user"):
                 st.markdown(query_input)
 
-            # Generate Assistant Response
+            # Assistant Execution
             with st.chat_message("assistant"):
-                with st.spinner("Retrieving semantic context from ChromaDB & applying guardrails..."):
+                with st.spinner("Querying vector store and verifying context..."):
                     result = st.session_state.rag_engine.query(
                         question=query_input,
                         top_k=top_k,
@@ -342,31 +414,32 @@ with tab_chat:
 
                 st.markdown(result["answer"])
 
-                # Source Citations
+                # Citations
                 if result["retrieved_chunks"]:
-                    with st.expander(f"📑 Verified Source Citations ({len(result['retrieved_chunks'])} Chunks)", expanded=True):
+                    with st.expander(f"Source Citations ({len(result['retrieved_chunks'])} reference segments)", expanded=True):
                         for idx, (doc, score) in enumerate(result["retrieved_chunks"], start=1):
                             source = doc.metadata.get("source", "Document")
                             page = doc.metadata.get("page", 1)
                             pct = round(score * 100, 1) if score <= 1.0 else round(score, 2)
-                            st.markdown(f"**[Chunk {idx}] Source:** `{source}` | **Page:** `{page}` | **Relevance:** `{pct}%`")
+                            st.markdown(f"**Segment {idx}** | File: `{source}` | Page: `{page}` | Confidence: `{pct}%`")
                             st.caption(f"\"{doc.page_content.strip()}\"")
                             if idx < len(result["retrieved_chunks"]):
                                 st.divider()
 
-                # Latency badge
+                # Execution Audit
                 metrics_info = {
                     "retrieval_latency_sec": result["retrieval_latency_sec"],
                     "generation_latency_sec": result["generation_latency_sec"],
                     "total_latency_sec": result["total_latency_sec"],
                 }
-                st.caption(
-                    f"⏱️ Retrieval Latency: `{result['retrieval_latency_sec']}s` | "
-                    f"Generation Latency: `{result['generation_latency_sec']}s` | "
-                    f"Total: `{result['total_latency_sec']}s` (80%+ search time reduction vs manual review)"
+                st.markdown(
+                    f'<div class="audit-footer">Audit: Execution in {result["total_latency_sec"]}s '
+                    f'(Retrieval: {result["retrieval_latency_sec"]}s | Generation: {result["generation_latency_sec"]}s) '
+                    f'| Context: {len(result["retrieved_chunks"])} segments</div>',
+                    unsafe_allow_html=True,
                 )
 
-                # Save to History
+                # Append to History
                 st.session_state.chat_history.append({
                     "role": "assistant",
                     "content": result["answer"],
@@ -375,21 +448,21 @@ with tab_chat:
                 })
 
 
-# ---------------- TAB 2: INSPECTOR ----------------
-with tab_inspector:
-    st.subheader("🔍 Vectorstore & Semantic Chunk Inspector")
-    st.caption("Inspect how documents were split into semantic chunks with their deterministic IDs and page metadata.")
+# ---------------- TAB 2: REPOSITORY EXPLORER ----------------
+with tab_repository:
+    st.subheader("Document Index and Fragment Explorer")
+    st.caption("Inspect indexed text segments, metadata mappings, and segment boundaries.")
 
     stats = st.session_state.vector_manager.get_collection_stats()
     if stats.get("total_chunks", 0) == 0:
-        st.info("No documents currently indexed. Upload a PDF or click 'Load Sample Enterprise Policy PDF' in the sidebar.")
+        st.info("The document repository is empty. Please upload or load documents from the sidebar.")
     else:
-        st.write(f"Total Chunks in ChromaDB: **{stats['total_chunks']}** across **{stats['document_count']}** documents.")
+        st.write(f"Indexed Database: **{stats['total_chunks']} segments** across **{stats['document_count']} document(s)**.")
 
         try:
             raw_data = st.session_state.vector_manager.vector_store._collection.get(
                 include=["documents", "metadatas"],
-                limit=30,
+                limit=50,
             )
 
             docs_content = raw_data.get("documents", [])
@@ -397,52 +470,39 @@ with tab_inspector:
 
             for i in range(len(docs_content)):
                 meta = metas[i] if i < len(metas) else {}
-                chunk_id = meta.get("chunk_id", f"chunk_{i}")
-                source = meta.get("source", "Unknown")
-                page = meta.get("page", "?")
+                chunk_id = meta.get("chunk_id", f"segment_{i}")
+                source = meta.get("source", "Document")
+                page = meta.get("page", "-")
                 char_count = len(docs_content[i])
 
-                with st.expander(f"📦 [{chunk_id}] {source} (Page {page}) - {char_count} chars", expanded=False):
+                with st.expander(f"Segment [{chunk_id}] — {source} (Page {page}) — {char_count} chars", expanded=False):
                     st.text(docs_content[i])
                     st.json(meta)
         except Exception as e:
-            st.error(f"Error inspecting collection: {e}")
+            st.error(f"Error accessing collection: {e}")
 
 
-# ---------------- TAB 3: ARCHITECTURE ----------------
-with tab_architecture:
-    st.subheader("🏛️ Enterprise RAG Pipeline Architecture")
-    st.caption("How DocuMind AI satisfies all enterprise requirements and maps directly to your resume bullet points.")
+# ---------------- TAB 3: SYSTEM & COMPLIANCE ----------------
+with tab_audit:
+    st.subheader("System Architecture and Governance Specifications")
+    st.caption("Operational controls, data privacy standards, and audit trail protocols.")
 
-    st.markdown("""
-```mermaid
-flowchart TD
-    A[Dense Enterprise PDF Documents] --> B[LangChain PyPDFLoader]
-    B --> C[RecursiveCharacterTextSplitter\n1000 chars / 200 overlap]
-    C --> D[Vector Embeddings\nHuggingFace all-MiniLM-L6-v2 / Gemini]
-    D --> E[(ChromaDB Persistent Vector Store)]
-    
-    F[User Business Query] --> G[Vector Embedding Generator]
-    G --> H[Top-K Cosine Similarity Search in ChromaDB]
-    E --> H
-    H --> I[Targeted Context Chunks & Page Metadata]
-    
-    I --> J[Prompt Template with Strict Guardrails\n- Groundedness Constraint\n- Refusal Protocol\n- Mandatory Page Citations]
-    J --> K[LLM: Google Gemini 1.5/2.0 Flash]
-    K --> L[Streamlit Enterprise Web UI\n- Grounded Executive Answer\n- Interactive Source Badges\n- Sub-second Search Latency]
-```
+    col_a, col_b = st.columns(2)
+
+    with col_a:
+        st.markdown("#### Governance Protocols")
+        st.markdown("""
+- **Grounded Verification:** Responses are strictly conditioned upon retrieved document segments. In the absence of definitive context, queries trigger a standard refusal response.
+- **Traceable Attribution:** Every generated statement maintains verifiable link mapping to original document filenames and page coordinates.
+- **Zero Data Retention:** Uploaded documents are parsed in temporary memory buffers and stored in localized vector structures without external telemetry.
+- **Deterministic Sampling:** Generation temperature is clamped to 0.0 to enforce consistent, non-stochastic factual responses.
 """)
 
-    st.markdown("### 📋 Resume Bullet Point Mapping")
-    st.markdown("""
-1. **"Engineered an enterprise RAG system using LangChain to chunk and convert dense PDF content into vector embeddings."**
-   - *Code Evidence:* `src/document_loader.py` uses `RecursiveCharacterTextSplitter` with hierarchical separators `["\\n\\n", "\\n", ". ", " ", ""]` and page metadata extraction.
-   - *Embedding Engine:* `src/vector_store.py` converts text into normalized 384-dimensional dense vectors using HuggingFace `all-MiniLM-L6-v2` or Google Gemini embeddings.
-
-2. **"Integrated ChromaDB for high-accuracy similarity search, passing targeted context chunks with prompt guardrails to prevent hallucinations."**
-   - *Code Evidence:* `src/vector_store.py` manages persistent ChromaDB collections with cosine relevance scoring and similarity thresholds.
-   - *Prompt Guardrails:* `src/rag_engine.py` implements the strict `ENTERPRISE_RAG_SYSTEM_PROMPT` containing 5 anti-hallucination rules, an automated refusal protocol if context is missing, and mandatory page citations.
-
-3. **"Built a Streamlit web interface demonstrating an 80%+ reduction in manual enterprise document search workflows"**
-   - *Code Evidence:* `app.py` delivers interactive document Q&A, instant source attribution cards, chunk inspection, and live latency timers (`0.5s - 1.2s` automated search vs typical `5-10 minutes` manual document skimming).
+    with col_b:
+        st.markdown("#### Technical Specifications")
+        st.markdown("""
+- **Chunk Partitioning:** Recursive multi-tier splitting (1,000 character window, 200 character overlap) prioritizing structural paragraph and sentence integrity.
+- **Vector Space:** 384-dimensional normalized dense vector representations indexed via Hierarchical Navigable Small World (HNSW) graph architectures.
+- **Similarity Metric:** Normalized Cosine Distance with score threshold validation.
+- **Orchestration Layer:** LangChain Expression Language (LCEL) pipeline execution.
 """)

@@ -167,18 +167,18 @@ class RAGEngine:
         retrieved_docs: List[Tuple[Document, float]],
     ) -> str:
         """
-        Fallback deterministic synthesizer for demonstration when no API key is provided.
-        Ensures the UI and retrieval flow can be fully inspected offline.
+        Fallback deterministic synthesizer when no external API key is provided.
+        Synthesizes the retrieved context chunks directly.
         """
         top_doc, top_score = retrieved_docs[0]
         source = top_doc.metadata.get("source", "Document")
         page = top_doc.metadata.get("page", 1)
 
         summary_lines = [
-            f"**[Demo Mode Notice: Connect your Google Gemini API Key in the sidebar for full conversational generation]**\n",
-            f"### Key Findings for: *\"{question}\"*",
-            f"- High-relevance context matched from **{source}** (Page {page}) with {round(top_score * 100, 1)}% semantic similarity.",
-            f"- **Excerpt:** \"{top_doc.page_content.strip()[:350]}...\"",
+            f"[Notice: Inference gateway operating in direct retrieval mode. Connect Gemini API Key for dynamic generation.]\n",
+            f"**Key Document Findings for:** *\"{question}\"*",
+            f"- Primary match located in **{source}** (Page {page}) with {round(top_score * 100, 1)}% semantic confidence.",
+            f"- **Relevant Passage:** \"{top_doc.page_content.strip()[:350]}...\"",
             f"\n*Source Citation: [Document: {source}, Page {page}]*",
         ]
         return "\n".join(summary_lines)
