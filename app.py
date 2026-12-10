@@ -1,6 +1,7 @@
 """
 DocuMind AI: Enterprise Document Assistant
-Enterprise-grade Web Interface
+Production-grade Web Interface
+Optimized for high-speed startup and sub-second Groq LPU inference.
 """
 
 import os
@@ -14,9 +15,12 @@ from src.config import (
     DEFAULT_CHUNK_OVERLAP,
     DEFAULT_TOP_K,
     DEFAULT_SCORE_THRESHOLD,
-    DEFAULT_LLM_MODEL,
+    DEFAULT_GROQ_MODEL,
+    DEFAULT_GEMINI_MODEL,
     CHROMA_PERSIST_DIR,
     SAMPLE_DOCS_DIR,
+    GROQ_API_KEY,
+    GOOGLE_API_KEY,
 )
 from src.document_loader import DocumentProcessor
 from src.vector_store import VectorStoreManager
@@ -34,7 +38,6 @@ st.set_page_config(
 # Enterprise Modern Styling
 st.markdown("""
 <style>
-    /* Global Typography & Palette */
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     
     html, body, [class*="css"] {
@@ -122,19 +125,6 @@ st.markdown("""
         margin-top: 6px;
         font-family: monospace;
     }
-
-    /* Suggested Query Card */
-    .query-suggestion-btn {
-        background: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-radius: 6px;
-        padding: 8px 12px;
-        font-size: 0.82rem;
-        color: #334155;
-        text-align: left;
-        cursor: pointer;
-        transition: all 0.15s ease-in-out;
-    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -143,41 +133,43 @@ st.markdown("""
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = []
 
-if "api_key" not in st.session_state:
-    st.session_state.api_key = os.getenv("GOOGLE_API_KEY", "")
+if "groq_api_key" not in st.session_state:
+    st.session_state.groq_api_key = GROQ_API_KEY or os.getenv("GROQ_API_KEY", "")
+
+if "google_api_key" not in st.session_state:
+    st.session_state.google_api_key = GOOGLE_API_KEY or os.getenv("GOOGLE_API_KEY", "")
+
+if "llm_provider" not in st.session_state:
+    st.session_state.llm_provider = "Groq (Ultra-Fast LPU)" if st.session_state.groq_api_key else "Google Gemini"
 
 if "embedding_provider" not in st.session_state:
     st.session_state.embedding_provider = "huggingface"
 
-if "vector_manager" not in st.session_state:
-    st.session_state.vector_manager = VectorStoreManager(
+if "selected_model" not in st.session_state:
+    st.session_state.selected_model = DEFAULT_GROQ_MODEL if "Groq" in st.session_state.llm_provider else DEFAULT_GEMINI_MODEL
+
+
+# High-Performance Cached Resource Initializer
+@st.cache_resource(show_spinner=False)
+def get_cached_vector_manager(provider: str, google_key: str = ""):
+    return VectorStoreManager(
         persist_dir=CHROMA_PERSIST_DIR,
-        embedding_provider=st.session_state.embedding_provider,
-        google_api_key=st.session_state.api_key or None,
+        embedding_provider=provider,
+        google_api_key=google_key or None,
     )
 
-if "rag_engine" not in st.session_state:
-    st.session_state.rag_engine = RAGEngine(
-        vector_store_manager=st.session_state.vector_manager,
-        google_api_key=st.session_state.api_key or None,
-        model_name=DEFAULT_LLM_MODEL,
-    )
 
-if "last_query_metrics" not in st.session_state:
-    st.session_state.last_query_metrics = None
+vector_manager = get_cached_vector_manager(
+    st.session_state.embedding_provider,
+    st.session_state.google_api_key,
+)
 
-
-def refresh_rag_engine():
-    st.session_state.vector_manager = VectorStoreManager(
-        persist_dir=CHROMA_PERSIST_DIR,
-        embedding_provider=st.session_state.embedding_provider,
-        google_api_key=st.session_state.api_key or None,
-    )
-    st.session_state.rag_engine = RAGEngine(
-        vector_store_manager=st.session_state.vector_manager,
-        google_api_key=st.session_state.api_key or None,
-        model_name=st.session_state.get("selected_model", DEFAULT_LLM_MODEL),
-    )
+rag_engine = RAGEngine(
+    vector_store_manager=vector_manager,
+    groq_api_key=st.session_state.groq_api_key or None,
+    google_api_key=st.session_state.google_api_key or None,
+    model_name=st.session_state.selected_model,
+)
 
 
 # ---------------- SIDEBAR: SYSTEM CONTROLS ----------------
@@ -186,49 +178,100 @@ with st.sidebar:
 
     # Section 1: Authentication & LLM
     st.markdown("##### Inference Configuration")
-    input_api_key = st.text_input(
-        "Gemini API Key",
-        value=st.session_state.api_key,
-        type="password",
-        help="Google AI Studio API key for production LLM generation. Leave empty for direct semantic retrieval.",
+    provider_choice = st.selectbox(
+        "Inference Gateway",
+        options=["Groq (Ultra-Fast LPU)", "Google Gemini"],
+        index=0 if "Groq" in st.session_state.llm_provider else 1,
     )
-    if input_api_key != st.session_state.api_key:
-        st.session_state.api_key = input_api_key
-        refresh_rag_engine()
+    if provider_choice != st.session_state.llm_provider:
+        st.session_state.llm_provider = provider_choice
+        st.session_state.selected_model = (
+            DEFAULT_GROQ_MODEL if "Groq" in provider_choice else DEFAULT_GEMINI_MODEL
+        )
         st.rerun()
 
-    if st.session_state.api_key:
-        st.markdown(
-            '<div class="status-indicator"><div class="status-dot"></div>API Gateway Connected</div>',
-            unsafe_allow_html=True,
+    if "Groq" in st.session_state.llm_provider:
+        input_groq_key = st.text_input(
+            "Groq API Key",
+            value=st.session_state.groq_api_key,
+            type="password",
+            help="High-speed Groq API key for LPU-accelerated inference.",
         )
-    else:
-        st.caption("Operating Mode: Direct Semantic Retrieval (Offline)")
+        if input_groq_key != st.session_state.groq_api_key:
+            st.session_state.groq_api_key = input_groq_key
+            st.rerun()
 
-    selected_model = st.selectbox(
-        "Foundation Model",
-        options=["gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash"],
-        index=0,
-        key="selected_model",
-        on_change=refresh_rag_engine,
-    )
+        groq_model_options = [
+            "qwen/qwen3.8-27b",
+            "llama-3.1-8b-instant",
+            "llama3-70b-8192",
+            "mixtral-8x7b-32768",
+            "gemma2-9b-it",
+            "Custom Model",
+        ]
+        selected_model_option = st.selectbox(
+            "Foundation Model",
+            options=groq_model_options,
+            index=0,
+            key="model_groq",
+        )
+        if selected_model_option == "Custom Model":
+            custom_model = st.text_input("Enter Groq Model ID", value="qwen/qwen3.8-27b")
+            st.session_state.selected_model = custom_model.strip()
+        else:
+            st.session_state.selected_model = selected_model_option
+
+        if st.session_state.groq_api_key:
+            st.markdown(
+                '<div class="status-indicator"><div class="status-dot"></div>Groq LPU Gateway Connected</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.caption("Operating Mode: Offline Direct Retrieval")
+
+    else:
+        input_google_key = st.text_input(
+            "Gemini API Key",
+            value=st.session_state.google_api_key,
+            type="password",
+            help="Google AI Studio API key.",
+        )
+        if input_google_key != st.session_state.google_api_key:
+            st.session_state.google_api_key = input_google_key
+            st.rerun()
+
+        selected_model = st.selectbox(
+            "Foundation Model",
+            options=["gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash"],
+            index=0,
+            key="model_gemini",
+        )
+        st.session_state.selected_model = selected_model
+
+        if st.session_state.google_api_key:
+            st.markdown(
+                '<div class="status-indicator"><div class="status-dot"></div>Gemini Gateway Connected</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.caption("Operating Mode: Offline Direct Retrieval")
 
     embedding_choice = st.radio(
         "Embedding Provider",
         options=["Local CPU (all-MiniLM-L6-v2)", "Cloud (text-embedding-004)"],
         index=0 if st.session_state.embedding_provider == "huggingface" else 1,
     )
-    new_provider = "huggingface" if "Local" in embedding_choice else "gemini"
-    if new_provider != st.session_state.embedding_provider:
-        st.session_state.embedding_provider = new_provider
-        refresh_rag_engine()
+    new_embedding = "huggingface" if "Local" in embedding_choice else "gemini"
+    if new_embedding != st.session_state.embedding_provider:
+        st.session_state.embedding_provider = new_embedding
+        st.cache_resource.clear()
         st.rerun()
 
     st.markdown("---")
 
     # Section 2: Repository Metrics
     st.markdown("##### Knowledge Base Status")
-    stats = st.session_state.vector_manager.get_collection_stats()
+    stats = vector_manager.get_collection_stats()
     col1, col2 = st.columns(2)
     col1.metric("Indexed Chunks", stats.get("total_chunks", 0))
     col2.metric("Active Documents", stats.get("document_count", 0))
@@ -252,7 +295,7 @@ with st.sidebar:
             processor = DocumentProcessor(chunk_size=DEFAULT_CHUNK_SIZE, chunk_overlap=DEFAULT_CHUNK_OVERLAP)
             docs = processor.load_pdf(sample_path)
             chunks, chunk_stats = processor.chunk_documents(docs)
-            st.session_state.vector_manager.add_documents(chunks)
+            vector_manager.add_documents(chunks)
             st.success(f"Indexed {chunk_stats['total_chunks']} chunks from security policy.")
             time.sleep(0.5)
             st.rerun()
@@ -261,17 +304,18 @@ with st.sidebar:
         "Ingest Enterprise PDF Files",
         type=["pdf"],
         accept_multiple_files=True,
-        help="Upload organizational policies, SOPs, audits, or contracts.",
+        help="Upload organizational policies, SOPs, audits, resumes, or contracts.",
     )
 
     if uploaded_files:
-        if st.button("Process and Index Files", use_container_width=True):
+        st.info("Files selected. Click the button below to process and index into ChromaDB:")
+        if st.button("Process and Index Files", type="primary", use_container_width=True):
             processor = DocumentProcessor(chunk_size=DEFAULT_CHUNK_SIZE, chunk_overlap=DEFAULT_CHUNK_OVERLAP)
             total_added = 0
 
-            with st.status("Processing document batch...", expanded=True) as status:
+            with st.status("Processing and indexing document batch...", expanded=True) as status:
                 for uploaded_file in uploaded_files:
-                    st.write(f"Extracting: {uploaded_file.name}")
+                    st.write(f"Extracting text from: {uploaded_file.name}")
                     with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
                         tmp_file.write(uploaded_file.read())
                         tmp_path = tmp_file.name
@@ -282,13 +326,15 @@ with st.sidebar:
                             d.metadata["source"] = uploaded_file.name
 
                         chunks, c_stats = processor.chunk_documents(docs)
-                        st.session_state.vector_manager.add_documents(chunks)
+                        vector_manager.add_documents(chunks)
                         total_added += len(chunks)
+                        st.write(f"Indexed {len(chunks)} segments from {uploaded_file.name}")
                     finally:
                         if os.path.exists(tmp_path):
                             os.remove(tmp_path)
 
-                status.update(label=f"Completed. {total_added} chunks successfully indexed.", state="complete", expanded=False)
+                status.update(label=f"Indexing complete! Added {total_added} segments.", state="complete", expanded=False)
+            st.cache_resource.clear()
             time.sleep(0.5)
             st.rerun()
 
@@ -300,18 +346,18 @@ with st.sidebar:
     score_threshold = st.slider(
         "Relevance Threshold",
         min_value=0.0,
-        max_value=1.0,
-        value=0.35,
+        max_value=0.70,
+        value=0.0,
         step=0.05,
-        help="Filters low-confidence matches to maintain grounded responses.",
+        help="Set to 0.0 for standard Top-K retrieval. Values above 0.5 require very close semantic matches. Do not set too high.",
     )
 
     # Section 5: Maintenance
     st.markdown("---")
     if st.button("Purge Vector Database", use_container_width=True):
-        st.session_state.vector_manager.reset_database()
+        vector_manager.reset_database()
+        st.cache_resource.clear()
         st.session_state.chat_history = []
-        st.session_state.last_query_metrics = None
         st.success("Vector database purged successfully.")
         time.sleep(0.5)
         st.rerun()
@@ -346,7 +392,7 @@ tab_workspace, tab_repository, tab_audit = st.tabs([
 
 # ---------------- TAB 1: WORKSPACE ----------------
 with tab_workspace:
-    current_stats = st.session_state.vector_manager.get_collection_stats()
+    current_stats = vector_manager.get_collection_stats()
 
     # Pre-built standard queries for rapid evaluation
     if current_stats.get("total_chunks", 0) > 0 and len(st.session_state.chat_history) == 0:
@@ -406,13 +452,16 @@ with tab_workspace:
             # Assistant Execution
             with st.chat_message("assistant"):
                 with st.spinner("Querying vector store and verifying context..."):
-                    result = st.session_state.rag_engine.query(
+                    result = rag_engine.query(
                         question=query_input,
                         top_k=top_k,
                         score_threshold=score_threshold if score_threshold > 0 else None,
                     )
 
                 st.markdown(result["answer"])
+
+                if not result["retrieved_chunks"] and score_threshold > 0:
+                    st.info(f"Notice: The Relevance Threshold slider is currently set to {score_threshold:.2f}, which filtered out all chunks. Set the slider to 0.0 in the sidebar to enable full Top-K retrieval.")
 
                 # Citations
                 if result["retrieved_chunks"]:
@@ -453,14 +502,14 @@ with tab_repository:
     st.subheader("Document Index and Fragment Explorer")
     st.caption("Inspect indexed text segments, metadata mappings, and segment boundaries.")
 
-    stats = st.session_state.vector_manager.get_collection_stats()
+    stats = vector_manager.get_collection_stats()
     if stats.get("total_chunks", 0) == 0:
         st.info("The document repository is empty. Please upload or load documents from the sidebar.")
     else:
         st.write(f"Indexed Database: **{stats['total_chunks']} segments** across **{stats['document_count']} document(s)**.")
 
         try:
-            raw_data = st.session_state.vector_manager.vector_store._collection.get(
+            raw_data = vector_manager.vector_store._collection.get(
                 include=["documents", "metadatas"],
                 limit=50,
             )
@@ -504,5 +553,5 @@ with tab_audit:
 - **Chunk Partitioning:** Recursive multi-tier splitting (1,000 character window, 200 character overlap) prioritizing structural paragraph and sentence integrity.
 - **Vector Space:** 384-dimensional normalized dense vector representations indexed via Hierarchical Navigable Small World (HNSW) graph architectures.
 - **Similarity Metric:** Normalized Cosine Distance with score threshold validation.
-- **Orchestration Layer:** LangChain Expression Language (LCEL) pipeline execution.
+- **Orchestration Layer:** LangChain Expression Language (LCEL) pipeline execution with Groq LPU acceleration.
 """)

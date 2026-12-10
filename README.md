@@ -8,7 +8,7 @@
 
 **DocuMind AI** is an enterprise-grade Retrieval-Augmented Generation (RAG) platform engineered to extract, chunk, index, and query dense corporate documents (such as compliance policies, security manuals, contracts, and financial audits).
 
-It combines **LangChain**, **ChromaDB**, and **Google Gemini 1.5/2.0** with strict anti-hallucination prompt guardrails and page-level source citations, reducing manual document search workflows by **80%+**.
+It combines **LangChain**, **ChromaDB**, and **Groq LPU / Google Gemini** LLMs with strict anti-hallucination prompt guardrails and page-level source citations, reducing manual document search workflows by **80%+**.
 
 ---
 
@@ -32,7 +32,7 @@ flowchart TD
 
     subgraph GENERATION["3. Guardrailed Generation & Delivery"]
         I --> J[Enterprise Prompt Guardrails\n- Factual Groundedness\n- Explicit Refusal Rule\n- Mandatory Citations]
-        J --> K[LLM: Gemini 1.5/2.0 Flash]
+        J --> K[LLM: Groq LPU / Google Gemini]
         K --> L[Streamlit Enterprise Interface\n- Verified Citations\n- Chunk Inspector\n- Sub-second Latency]
     end
 ```
@@ -84,12 +84,12 @@ DocuMind-AI/
 
 ### 1. Prerequisites
 - Python 3.10 – 3.12 installed.
-- (Optional) A Google Gemini API key from [Google AI Studio](https://aistudio.google.com/) for live LLM generation. *(Can run in offline demonstration mode without a key)*.
+- (Optional) A **Groq API key** from [Groq Console](https://console.groq.com/) or a **Google Gemini API key** from [Google AI Studio](https://aistudio.google.com/) for live LLM generation. *(Can run in offline demonstration mode without a key)*.
 
 ### 2. Setup Virtual Environment
 ```bash
 # Clone the repository
-git clone https://github.com/your-username/DocuMind-AI.git
+git clone https://github.com/VinitRaj31/DocuMind-AI.git
 cd DocuMind-AI
 
 # Create and activate virtual environment
@@ -110,7 +110,7 @@ pip install -r requirements.txt
 ### 4. Configure Environment (Optional)
 ```bash
 cp .env.example .env
-# Edit .env and paste your GOOGLE_API_KEY if desired.
+# Edit .env and paste your GROQ_API_KEY (or GOOGLE_API_KEY) if desired.
 # You can also enter the API key directly in the Streamlit UI sidebar!
 ```
 

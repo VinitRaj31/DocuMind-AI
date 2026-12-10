@@ -44,11 +44,13 @@ class RAGEngine:
     def __init__(
         self,
         vector_store_manager: VectorStoreManager,
+        groq_api_key: Optional[str] = None,
         google_api_key: Optional[str] = None,
         model_name: str = DEFAULT_LLM_MODEL,
         temperature: float = 0.0,
     ):
         self.vector_store_manager = vector_store_manager
+        self.groq_api_key = groq_api_key
         self.google_api_key = google_api_key
         self.model_name = model_name
         # Low temperature (0.0) minimizes generative randomness, maximizing adherence to guardrails
@@ -63,21 +65,37 @@ class RAGEngine:
 
     def _init_llm(self):
         """
-        Initializes the LLM. If Google API key is supplied, initializes ChatGoogleGenerativeAI.
-        Otherwise, returns None (engine will operate in local simulation/demo mode).
+        Initializes the LLM. Prefers Groq for ultra-low latency LPU inference if groq_api_key is set,
+        or Google Gemini if google_api_key is provided.
         """
+        # Option 1: Groq (Ultra-fast LPU inference)
+        if self.groq_api_key:
+            try:
+                from langchain_groq import ChatGroq
+                # Use the exact model specified (e.g. qwen/qwen3.8-27b, llama-3.1-8b-instant)
+                return ChatGroq(
+                    model=self.model_name,
+                    groq_api_key=self.groq_api_key,
+                    temperature=self.temperature,
+                    max_retries=2,
+                )
+            except Exception as e:
+                print(f"[Warning] Failed to initialize Groq LLM: {e}")
+
+        # Option 2: Google Gemini
         if self.google_api_key:
             try:
                 from langchain_google_genai import ChatGoogleGenerativeAI
+                model = self.model_name if "gemini" in self.model_name.lower() else "gemini-1.5-flash"
                 return ChatGoogleGenerativeAI(
-                    model=self.model_name,
+                    model=model,
                     google_api_key=self.google_api_key,
                     temperature=self.temperature,
                     max_retries=2,
                 )
             except Exception as e:
                 print(f"[Warning] Failed to initialize Gemini LLM: {e}")
-                return None
+
         return None
 
     def format_context(self, retrieved_docs: List[Tuple[Document, float]]) -> str:
@@ -143,7 +161,15 @@ class RAGEngine:
             try:
                 answer = chain.invoke({"context": context_str, "question": question})
             except Exception as e:
-                answer = f"Error during model generation: {str(e)}"
+                err_msg = str(e)
+                if "model_not_found" in err_msg or "does not exist" in err_msg:
+                    answer = (
+                        f"Model Error: The model '{self.model_name}' was not recognized by Groq. "
+                        f"Please select another available model (such as 'llama-3.1-8b-instant' or 'qwen-2.5-32b') in the sidebar.\n\n"
+                        f"Technical details: {err_msg}"
+                    )
+                else:
+                    answer = f"Error during model generation: {err_msg}"
         else:
             # Demonstration / Fallback mode when API key is not yet set
             answer = self._generate_offline_synthesis(question, retrieved_docs)

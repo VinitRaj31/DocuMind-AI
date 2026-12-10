@@ -33,7 +33,14 @@ DEFAULT_TOP_K = 4
 DEFAULT_SCORE_THRESHOLD = 0.4  # Minimum cosine similarity to filter out irrelevant noise
 
 # Model Configurations
-DEFAULT_LLM_MODEL = "gemini-1.5-flash"  # Fast, economical, high-context window
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
+
+DEFAULT_LLM_PROVIDER = os.getenv("DEFAULT_LLM_PROVIDER", "groq")  # 'groq' or 'gemini'
+DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"
+DEFAULT_GEMINI_MODEL = "gemini-1.5-flash"
+DEFAULT_LLM_MODEL = DEFAULT_GROQ_MODEL if DEFAULT_LLM_PROVIDER == "groq" else DEFAULT_GEMINI_MODEL
+
 DEFAULT_EMBEDDING_PROVIDER = "huggingface"  # Options: 'huggingface' (offline free) or 'gemini'
 DEFAULT_HUGGINGFACE_EMBEDDING = "sentence-transformers/all-MiniLM-L6-v2"
 DEFAULT_GEMINI_EMBEDDING = "models/text-embedding-004"

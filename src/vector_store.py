@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
 from langchain_core.documents import Document
 from langchain_chroma import Chroma
-from langchain_huggingface import HuggingFaceEmbeddings
 
 from src.config import (
     CHROMA_PERSIST_DIR,
@@ -61,8 +60,9 @@ class VectorStoreManager:
             except Exception as e:
                 print(f"[Warning] Failed to init Gemini embeddings: {e}. Falling back to HuggingFace.")
 
-        # Default local embeddings: all-MiniLM-L6-v2
+        # Default local embeddings: all-MiniLM-L6-v2 (imported lazily to prevent startup lag)
         # Dimensions: 384, highly optimized for semantic retrieval
+        from langchain_huggingface import HuggingFaceEmbeddings
         return HuggingFaceEmbeddings(
             model_name=DEFAULT_HUGGINGFACE_EMBEDDING,
             model_kwargs={"device": "cpu"},
