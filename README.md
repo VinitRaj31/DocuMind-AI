@@ -74,7 +74,6 @@ DocuMind-AI/
 ├── app.py                    # Streamlit web application
 ├── requirements.txt          # Python dependencies
 ├── .env.example              # Environment variables template
-├── INTERVIEW_CHEAT_SHEET.md  # Detailed interview Q&A guide & resume talking points
 └── README.md                 # Project documentation
 ```
 
@@ -129,18 +128,6 @@ Run the test suite to verify PDF loading, chunking, vector indexing, similarity 
 ```bash
 python -m unittest tests/test_rag_pipeline.py
 ```
-
----
-
-## 💼 Resume Talking Points
-
-| Resume Bullet | Implementation Details |
-| :--- | :--- |
-| **"Engineered an enterprise RAG system using LangChain to chunk and convert dense PDF content into vector embeddings."** | Implemented `RecursiveCharacterTextSplitter` with 1000-character windows and 200-character overlap. Used `sentence-transformers/all-MiniLM-L6-v2` generating 384-dimensional normalized dense vectors. |
-| **"Integrated ChromaDB for high-accuracy similarity search, passing targeted context chunks with prompt guardrails to prevent hallucinations."** | Leveraged ChromaDB with HNSW indexing and cosine similarity. Designed strict system prompts with explicit negative constraints, refusal protocols, and temperature set to 0.0. |
-| **"Built a Streamlit web interface demonstrating an 80%+ reduction in manual enterprise document search workflows"** | Developed interactive dashboard featuring sub-second semantic retrieval (`~0.08s`), audit-ready source citations, and real-time chunk inspection. |
-
-> 💡 *For exhaustive interview prep, including 15 common interview questions and scripted answers, refer to [INTERVIEW_CHEAT_SHEET.md](INTERVIEW_CHEAT_SHEET.md).*
 
 ---
 
